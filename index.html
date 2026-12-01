@@ -103,19 +103,40 @@ h1 span { color: var(--muted); font-weight: 600; }
 .speak svg { width: 28px; height: 28px; fill: currentColor; }
 @keyframes pulse { 50% { transform: scale(0.97); opacity: .85; } }
 @media (prefers-reduced-motion: reduce) { .speak.listening { animation: none; outline: 4px solid var(--fg); } }
-.typebar { display: flex; gap: 8px; }
-.typebar input {
-  flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px;
-  font: 16px var(--font-body); background: var(--surface); color: var(--fg);
+.typebar { display: flex; flex-direction: column; gap: 8px; }
+.typebar textarea {
+  width: 100%; min-height: 5.6em; max-height: 40vh; resize: none; border: 2px solid var(--line); border-radius: 16px; padding: 14px;
+  font: 500 1.3rem/1.4 var(--font-body); background: var(--surface); color: var(--fg);
 }
-.typebar button { border: 0; border-radius: 12px; padding: 0 16px; font: 600 0.95rem var(--font-body); background: var(--fg); color: var(--bg); }
+.typebar textarea.listening { border-color: var(--en); }
+.typebar textarea.listening.ru { border-color: var(--ru); }
+.typebar .tb-row { display: flex; gap: 8px; }
+.typebar button { flex: 1; border: 0; border-radius: 12px; padding: 14px 16px; font: 600 1rem var(--font-body); background: var(--fg); color: var(--bg); }
+.typebar button.clear { flex: 0 0 auto; background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
 .voicebar { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; color: var(--muted); flex-wrap: wrap; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); }
 .seg button { border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: 6px 14px; font: 600 0.85rem var(--font-body); }
 .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 .vnote { font-size: 0.78rem; color: var(--muted); }
 .err { color: var(--ru); text-align: center; font-size: 0.9rem; }
-button:focus-visible, input:focus-visible { outline: 3px solid var(--en); outline-offset: 2px; }
+.msg .trans { font-size: 1.5rem; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--en); outline-offset: 2px; }
+@media (max-height: 760px) {
+  header { padding-block: 8px 6px; gap: 6px; }
+  h1 { font-size: 1rem; }
+  h1 span { display: none; }
+  .lang { padding: 6px; }
+  .swap { width: 38px; height: 38px; }
+  .opts { gap: 4px 12px; font-size: 0.8rem; }
+  .voicebar { font-size: 0.8rem; }
+  .seg button { padding: 4px 12px; }
+  .controls { padding-block: 6px 10px; gap: 8px; }
+  .speak { padding: 16px; }
+  .typebar button { padding: 10px 14px; }
+  .convo { min-height: 0; }
+  .typebar textarea { min-height: 4.4em; font-size: 1.2rem; padding: 10px 12px; }
+  .msg .trans { font-size: 1.3rem; }
+}
 </style>
 </head>
 <body>
@@ -150,24 +171,26 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--en); outlin
   </main>
 
   <div class="controls">
-    <div class="live" id="live"></div>
     <div class="err" id="err" hidden></div>
+    <form class="typebar" id="typeForm">
+      <textarea id="typeIn" rows="4" autocomplete="off" enterkeyhint="send" placeholder="Your words appear here as you speak. You can also type."></textarea>
+      <div class="tb-row">
+        <button type="button" class="clear" id="clearBtn">Clear</button>
+        <button type="submit" id="goBtn">Translate</button>
+      </div>
+    </form>
     <button class="speak" id="speak" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
       <span id="speakTxt">Speak English</span>
     </button>
-    <form class="typebar" id="typeForm">
-      <input id="typeIn" type="text" autocomplete="off" placeholder="Or type here…">
-      <button type="submit">Translate</button>
-    </form>
   </div>
 </div>
 
 <script>
 (() => {
   const L = {
-    en: { code: "en", speech: "en-US", name: "English", speak: "Speak English", from: "I speak", to: "Translate to", listening: "Listening… tap to stop", type: "Or type here…", go: "Translate" },
-    ru: { code: "ru", speech: "ru-RU", name: "Русский", speak: "Говорить по-русски", from: "Я говорю", to: "Перевести на", listening: "Слушаю… нажмите, чтобы остановить", type: "Или напишите здесь…", go: "Перевести" }
+    en: { code: "en", speech: "en-US", name: "English", speak: "Speak English", from: "I speak", to: "Translate to", listening: "Listening… tap to stop", type: "Your words appear here as you speak. You can also type.", go: "Translate" },
+    ru: { code: "ru", speech: "ru-RU", name: "Русский", speak: "Говорить по-русски", from: "Я говорю", to: "Перевести на", listening: "Слушаю… нажмите, чтобы остановить", type: "Ваши слова появятся здесь. Можно и написать.", go: "Перевести" }
   };
   const $ = id => document.getElementById(id);
   let from = "en";
@@ -183,7 +206,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--en); outlin
     $("speak").classList.toggle("ru", from === "ru");
     if (!listening) $("speakTxt").textContent = f.speak;
     $("typeIn").placeholder = f.type;
-    $("typeForm").querySelector("button").textContent = f.go;
+    $("goBtn").textContent = f.go;
     try { localStorage.setItem("ft-from", from); } catch (e) {}
   }
   function swap() { if (listening) stopListening(); from = to(); render(); }
@@ -223,7 +246,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--en); outlin
     throw new Error("translate failed");
   }
 
-  async function handleText(text, src) {
+  async function handleText(text, src, fromMic) {
     text = text.trim();
     if (!text) return;
     showErr("");
@@ -237,7 +260,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--en); outlin
       play.hidden = false;
       play.onclick = () => say(out, tl);
       el.scrollIntoView({ behavior: "smooth", block: "end" });
-      if ($("autoSpeak").checked) say(out, tl);
+      if ($("autoSpeak").checked) say(out, tl, fromMic ? 250 : 0);
       if ($("autoSwap").checked && src === from) { from = tl; render(); }
     } catch (e) {
       el.querySelector(".trans").textContent = "Couldn't translate. Check your internet and try again.";
@@ -286,9 +309,16 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--en); outlin
   $("vMale").onclick = () => setGender("male");
   if (synth) synth.addEventListener?.("voiceschanged", updateVoiceNote);
 
-  function say(text, lang) {
+  // iPhone Safari quirks handled here:
+  //  - speech only plays if speechSynthesis was first used during a tap (unlockSpeech)
+  //  - speak() right after cancel() is often dropped, so wait a moment after cancelling
+  //  - right after the microphone closes, the audio needs a short moment to switch to playback
+  let speakTimer = null;
+  function say(text, lang, delay = 0) {
     if (!synth) return;
-    synth.cancel();
+    clearTimeout(speakTimer);
+    let wait = delay;
+    if (synth.speaking || synth.pending) { synth.cancel(); wait = Math.max(wait, 120); }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = L[lang].speech;
     const p = pickVoice(lang);
@@ -296,39 +326,51 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--en); outlin
     // If the wanted gender isn't installed, shift the pitch so it still sounds different.
     u.pitch = p.exact ? 1 : (gender === "male" ? 0.7 : 1.25);
     u.rate = 0.95;
-    synth.speak(u);
+    const go = () => { try { synth.resume(); } catch (e) {} synth.speak(u); };
+    if (wait > 0) speakTimer = setTimeout(go, wait); else go();
   }
   let unlocked = false;
   function unlockSpeech() {
-    // iPhone only allows speech that starts from a tap; speak a silent line on the first tap.
+    // Must run inside a tap. iPhone ignores blank text, so speak a real word at zero volume.
     if (unlocked || !synth) return;
     unlocked = true;
-    const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u);
+    const u = new SpeechSynthesisUtterance("ok");
+    u.volume = 0; u.rate = 2;
+    synth.speak(u);
   }
 
   // ---------- Speech input ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null, listening = false, finalText = "", interim = "", recLang = from;
+  let rec = null, listening = false, finalText = "", interim = "", recLang = from, done = false, silenceTimer = null;
+  const box = $("typeIn");
 
   function startListening() {
-    if (!SR) { showErr("Voice input isn't supported in this browser. Open this page in Safari (iPhone) or Chrome, or type below."); return; }
+    if (!SR) { showErr("Voice input isn't supported in this browser. Open this page in Safari (iPhone) or Chrome, or type in the box."); return; }
     showErr("");
-    if (synth) synth.cancel();
+    if (synth && (synth.speaking || synth.pending)) synth.cancel();
     rec = new SR();
     recLang = from;
     rec.lang = L[from].speech;
     rec.interimResults = true;
     rec.continuous = false;
     rec.maxAlternatives = 1;
-    finalText = ""; interim = "";
+    finalText = ""; interim = ""; done = false;
+    box.value = "";
     rec.onresult = ev => {
       interim = "";
+      let gotFinal = false;
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         const r = ev.results[i];
-        if (r.isFinal) finalText += r[0].transcript + " ";
+        if (r.isFinal) { finalText += r[0].transcript + " "; gotFinal = true; }
         else interim += r[0].transcript;
       }
-      $("live").textContent = (finalText + interim).trim();
+      box.value = (finalText + interim).trim();
+      box.scrollTop = box.scrollHeight;
+      // Translate as soon as the phone marks the sentence final,
+      // or after a short pause in speech (iPhone can be slow to end on its own).
+      clearTimeout(silenceTimer);
+      if (gotFinal) finish();
+      else silenceTimer = setTimeout(finish, 1100);
     };
     rec.onerror = ev => {
       if (ev.error === "not-allowed" || ev.error === "service-not-allowed")
@@ -336,27 +378,43 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--en); outlin
       else if (ev.error === "no-speech") showErr("I didn't hear anything. Tap Speak and try again.");
       else if (ev.error !== "aborted") showErr("Voice input error: " + ev.error);
     };
-    rec.onend = () => {
-      const text = (finalText + interim).trim();
-      setListening(false);
-      $("live").textContent = "";
-      if (text) handleText(text, recLang);
-    };
+    rec.onend = () => finish();
     try { rec.start(); setListening(true); } catch (e) { showErr("Couldn't start the microphone. Try again."); }
   }
-  function stopListening() { if (rec) try { rec.stop(); } catch (e) {} }
+  function finish() {
+    if (done) return;
+    done = true;
+    clearTimeout(silenceTimer);
+    const text = (finalText + interim).trim();
+    try { rec && rec.abort(); } catch (e) {}
+    setListening(false);
+    if (text) { box.value = ""; handleText(text, recLang, true); }
+  }
+  function stopListening() {
+    if (!rec) return;
+    if (finalText || interim) finish();
+    else try { rec.stop(); } catch (e) {}
+  }
   function setListening(on) {
     listening = on;
     $("speak").classList.toggle("listening", on);
+    box.classList.toggle("listening", on);
+    box.classList.toggle("ru", from === "ru");
     $("speakTxt").textContent = on ? L[from].listening : L[from].speak;
   }
 
   $("speak").onclick = () => { unlockSpeech(); listening ? stopListening() : startListening(); };
   $("typeForm").onsubmit = e => {
     e.preventDefault(); unlockSpeech();
-    const v = $("typeIn").value; $("typeIn").value = ""; $("typeIn").blur();
-    handleText(v, from);
+    if (listening) { finish(); return; }
+    const v = box.value; box.value = ""; box.blur();
+    handleText(v, from, false);
   };
+  // Return key sends (Shift+Return adds a new line on a keyboard).
+  box.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); const f = $("typeForm"); f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event("submit", { cancelable: true })); }
+  });
+  $("clearBtn").onclick = () => { if (listening) { done = true; try { rec.abort(); } catch (e) {} setListening(false); } box.value = ""; box.focus(); };
 
   render();
   updateVoiceNote();
